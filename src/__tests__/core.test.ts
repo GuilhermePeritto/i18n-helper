@@ -41,7 +41,7 @@ const projectConfig: IProjectI18nConfig = {
     defaultNamespace: 'global',
     localesRoot: 'src/i18n/locales',
     localesIndexFile: 'src/i18n/locales/index.ts',
-    supportedLocales: ['pt-BR', 'en-US'],
+    supportedLocales: ['pt-BR', 'en-US', 'es-ES'],
     moduleRoots: ['src/modules', 'src/components', 'src/hooks'],
     namespaceResolution: {
         strategy: 'resourcesIndexFirst',
@@ -50,53 +50,64 @@ const projectConfig: IProjectI18nConfig = {
 };
 
 const run = async (): Promise<void> => {
-    const sampleFile = path.join(workspaceRoot, 'src/modules/financeiro/nfce/sample.tsx');
+    const sampleFile = path.join(workspaceRoot, 'src/modules/domain/feature/sample.tsx');
     const sampleContent = await fs.readFile(sampleFile, 'utf-8');
     const index = await buildNamespaceIndex(workspaceRoot, projectConfig, gateway);
 
-    const target = "tNfce('data')";
-    const targetOffset = sampleContent.indexOf(target) + target.indexOf('data') + 1;
+    const target = "tFeature('date')";
+    const targetOffset = sampleContent.indexOf(target) + target.indexOf('date') + 1;
     const detected = detectTranslationAtPosition(sampleContent, targetOffset, projectConfig.defaultNamespace);
     assert.ok(detected);
-    assert.equal(detected.namespace, 'nfce');
-    assert.equal(detected.key, 'data');
+    assert.equal(detected.namespace, 'feature');
+    assert.equal(detected.key, 'date');
 
     const resolved = await resolveTranslationLocation(
         index,
-        'nfce',
-        'data',
+        'feature',
+        'date',
         'pt-BR',
         sampleFile,
         async filePath => gateway.readFile(filePath),
     );
 
     assert.ok(resolved.best);
-    assert.ok(resolved.best?.filePath.endsWith(path.join('financeiro', 'nfce', 'pt-BR.ts')));
+    assert.ok(resolved.best?.filePath.endsWith(path.join('domain', 'feature', 'pt-BR.ts')));
 
-    const inlineTarget = "t('componentes:descricao')";
-    const inlineOffset = sampleContent.indexOf(inlineTarget) + inlineTarget.indexOf('descricao') + 1;
+    const resolvedEs = await resolveTranslationLocation(
+        index,
+        'feature',
+        'date',
+        'es-ES',
+        sampleFile,
+        async filePath => gateway.readFile(filePath),
+    );
+    assert.ok(resolvedEs.best);
+    assert.ok(resolvedEs.best?.filePath.endsWith(path.join('domain', 'feature', 'es-ES.ts')));
+
+    const inlineTarget = "t('common:description')";
+    const inlineOffset = sampleContent.indexOf(inlineTarget) + inlineTarget.indexOf('description') + 1;
     const inlineDetected = detectTranslationAtPosition(sampleContent, inlineOffset, projectConfig.defaultNamespace);
     assert.ok(inlineDetected);
-    assert.equal(inlineDetected.namespace, 'componentes');
-    assert.equal(inlineDetected.key, 'descricao');
+    assert.equal(inlineDetected.namespace, 'common');
+    assert.equal(inlineDetected.key, 'description');
 
-    const namespaceTarget = "useTranslation('nfce')";
-    const namespaceOffset = sampleContent.indexOf(namespaceTarget) + namespaceTarget.indexOf('nfce') + 1;
+    const namespaceTarget = "useTranslation('feature')";
+    const namespaceOffset = sampleContent.indexOf(namespaceTarget) + namespaceTarget.indexOf('feature') + 1;
     const namespaceDetected = detectI18nReferenceAtPosition(sampleContent, namespaceOffset, projectConfig.defaultNamespace);
     assert.ok(namespaceDetected);
     assert.equal(namespaceDetected?.kind, 'namespace');
-    assert.equal(namespaceDetected?.namespace, 'nfce');
+    assert.equal(namespaceDetected?.namespace, 'feature');
 
     await fs.mkdir(path.join(workspaceRoot, 'src/i18n/locales/pt-BR'), { recursive: true });
-    const localeFirstFile = path.join(workspaceRoot, 'src/i18n/locales/pt-BR/loja.ts');
-    await fs.writeFile(localeFirstFile, "export const ptBR = { nfceAtivacaoInicioAcaoIniciar: 'Iniciar' };", 'utf-8');
-    await fs.mkdir(path.join(workspaceRoot, 'src/i18n/locales/loja/nfce'), { recursive: true });
-    const nestedLocaleLastFile = path.join(workspaceRoot, 'src/i18n/locales/loja/nfce/en-US.ts');
-    await fs.writeFile(nestedLocaleLastFile, "export const enUS = { nfceComumTituloPlural: 'NFC-e' };", 'utf-8');
+    const localeFirstFile = path.join(workspaceRoot, 'src/i18n/locales/pt-BR/app.ts');
+    await fs.writeFile(localeFirstFile, "export const ptBR = { featureActionStart: 'Iniciar' };", 'utf-8');
+    await fs.mkdir(path.join(workspaceRoot, 'src/i18n/locales/app/feature'), { recursive: true });
+    const nestedLocaleLastFile = path.join(workspaceRoot, 'src/i18n/locales/app/feature/es-ES.ts');
+    await fs.writeFile(nestedLocaleLastFile, "export const esES = { featureTitlePlural: 'Funciones' };", 'utf-8');
     const indexWithLocaleFirst = await buildNamespaceIndex(workspaceRoot, projectConfig, gateway);
-    assert.ok(indexWithLocaleFirst.loja);
-    assert.ok(indexWithLocaleFirst.loja['pt-BR'].some(filePath => filePath.endsWith(path.join('pt-BR', 'loja.ts'))));
-    assert.ok(indexWithLocaleFirst.loja['en-US'].some(filePath => filePath.endsWith(path.join('loja', 'nfce', 'en-US.ts'))));
+    assert.ok(indexWithLocaleFirst.app);
+    assert.ok(indexWithLocaleFirst.app['pt-BR'].some(filePath => filePath.endsWith(path.join('pt-BR', 'app.ts'))));
+    assert.ok(indexWithLocaleFirst.app['es-ES'].some(filePath => filePath.endsWith(path.join('app', 'feature', 'es-ES.ts'))));
 };
 
 void run();

@@ -54,6 +54,36 @@ const scoreByContext = (activeFilePath, localeFilePath) => {
     }
     return score;
 };
+const scoreByNamespaceFit = (namespace, locale, localeFilePath) => {
+    const segments = getSegments(localeFilePath);
+    if (!segments.length) {
+        return 0;
+    }
+    const fileName = segments[segments.length - 1] || '';
+    const fileNameWithoutExt = fileName.replace(/\.[^.]+$/, '');
+    const parentDir = segments[segments.length - 2] || '';
+    let score = 0;
+    if (parentDir === namespace && fileNameWithoutExt === locale) {
+        score += 1000;
+    }
+    if (parentDir === locale && fileNameWithoutExt === namespace) {
+        score += 1000;
+    }
+    if (segments.includes(namespace)) {
+        score += 100;
+    }
+    score -= segments.length;
+    return score;
+};
+const sortCandidates = (a, b) => {
+    if (b.score !== a.score) {
+        return b.score - a.score;
+    }
+    if (a.labelValue.length !== b.labelValue.length) {
+        return a.labelValue.length - b.labelValue.length;
+    }
+    return a.labelValue.localeCompare(b.labelValue);
+};
 const findKeyPosition = (sourceText, keyPath) => {
     const keyPattern = keyPath.split('.').join('\\s*[:.]\\s*');
     const regex = new RegExp(`['"]${keyPath}['"]\\s*:|\\b${keyPattern}\\b\\s*:`);
@@ -73,17 +103,20 @@ const buildCandidates = (namespaceIndex, namespace, locale, activeFilePath) => {
     if (!indexEntry) {
         return [];
     }
-    return indexEntry[locale].map(filePath => ({
+    const localeFiles = indexEntry[locale] || [];
+    return localeFiles
+        .map(filePath => ({
         filePath: filePath,
         locale: locale,
         namespace: namespace,
-        score: scoreByContext(activeFilePath, filePath),
+        score: scoreByContext(activeFilePath, filePath) + scoreByNamespaceFit(namespace, locale, filePath),
         labelValue: path.relative(path.dirname(activeFilePath), filePath),
-    }));
+    }))
+        .sort(sortCandidates);
 };
 exports.buildCandidates = buildCandidates;
 const resolveTranslationLocation = async (namespaceIndex, namespace, key, locale, activeFilePath, readFile) => {
-    const rankedCandidates = (0, exports.buildCandidates)(namespaceIndex, namespace, locale, activeFilePath).sort((a, b) => b.score - a.score);
+    const rankedCandidates = (0, exports.buildCandidates)(namespaceIndex, namespace, locale, activeFilePath);
     for (const candidate of rankedCandidates) {
         const content = await readFile(candidate.filePath);
         const position = findKeyPosition(content, key);

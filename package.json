@@ -2,13 +2,36 @@
     "name": "i18n-helper",
     "displayName": "i18n Helper",
     "description": "Go to definition inteligente para chaves react-i18next com resolução por contexto de módulo.",
-    "version": "0.0.3",
+    "icon": "assets/icon.png",
+    "license": "MIT",
+    "version": "0.0.6",
     "publisher": "i18nhelper",
+    "keywords": [
+        "i18n",
+        "react-i18next",
+        "go to definition",
+        "translation",
+        "localization"
+    ],
     "engines": {
         "vscode": "^1.90.0"
     },
     "categories": [
+        "Programming Languages",
         "Other"
+    ],
+    "files": [
+        "dist/extension.js",
+        "dist/core/**",
+        "dist/providers/**",
+        "dist/types/**",
+        "dist/ui/**",
+        "assets/icon.png",
+        "README.md",
+        "CHANGELOG.md",
+        "LICENSE*",
+        "package.json",
+        "i18n-helper.config.example.json"
     ],
     "activationEvents": [
         "onCommand:i18nHelper.switchLocale",
@@ -31,12 +54,8 @@
             "properties": {
                 "i18nHelper.preferredLocale": {
                     "type": "string",
-                    "enum": [
-                        "pt-BR",
-                        "en-US"
-                    ],
                     "default": "pt-BR",
-                    "description": "Locale preferido para abrir o arquivo de tradução."
+                    "description": "Locale preferido para abrir o arquivo de tradução (deve existir em supportedLocales)."
                 },
                 "i18nHelper.configFile": {
                     "type": "string",
@@ -60,7 +79,7 @@
         "build": "tsc -p ./tsconfig.json",
         "watch": "tsc -p ./tsconfig.json --watch",
         "test": "npm run build && node ./dist/__tests__/core.test.js",
-        "package:vsix": "mkdir -p versions && npx -y -p node@20 -p @vscode/vsce -c \"vsce package --allow-missing-repository --skip-license\" && mv -f ./*.vsix versions/",
+        "package:vsix": "mkdir -p versions && npx -y -p node@20 -p @vscode/vsce -c \"vsce package --allow-missing-repository\" && mv -f ./*.vsix versions/",
         "release:patch": "npm version patch --no-git-tag-version && npm run package:vsix"
     },
     "dependencies": {

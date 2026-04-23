@@ -73,21 +73,19 @@ const parseResourcesObject = (sourceFile) => {
     }
     return null;
 };
-const getLocaleBucket = (locale) => (locale === 'pt-BR' ? 'pt-BR' : 'en-US');
-const isSupportedLocale = (value) => value === 'pt-BR' || value === 'en-US';
+const isSupportedLocale = (supportedLocales, value) => supportedLocales.includes(value);
 const addNamespaceEntry = (namespaceIndex, namespace, locale, filePath) => {
     if (!namespace) {
         return;
     }
     if (!namespaceIndex[namespace]) {
-        namespaceIndex[namespace] = {
-            'pt-BR': [],
-            'en-US': [],
-        };
+        namespaceIndex[namespace] = {};
     }
-    const localeBucket = getLocaleBucket(locale);
-    if (!namespaceIndex[namespace][localeBucket].includes(filePath)) {
-        namespaceIndex[namespace][localeBucket].push(filePath);
+    if (!namespaceIndex[namespace][locale]) {
+        namespaceIndex[namespace][locale] = [];
+    }
+    if (!namespaceIndex[namespace][locale].includes(filePath)) {
+        namespaceIndex[namespace][locale].push(filePath);
     }
 };
 const buildNamespaceIndex = async (workspaceRoot, projectConfig, gateway) => {
@@ -105,7 +103,7 @@ const buildNamespaceIndex = async (workspaceRoot, projectConfig, gateway) => {
                     return;
                 }
                 const localeName = typescript_1.default.isStringLiteral(property.name) || typescript_1.default.isIdentifier(property.name) ? property.name.text : '';
-                if (localeName !== 'pt-BR' && localeName !== 'en-US') {
+                if (!isSupportedLocale(projectConfig.supportedLocales, localeName)) {
                     return;
                 }
                 if (!typescript_1.default.isObjectLiteralExpression(property.initializer)) {
@@ -125,15 +123,8 @@ const buildNamespaceIndex = async (workspaceRoot, projectConfig, gateway) => {
                         if (!importPath) {
                             return;
                         }
-                        if (!namespaceIndex[namespace]) {
-                            namespaceIndex[namespace] = {
-                                'pt-BR': [],
-                                'en-US': [],
-                            };
-                        }
                         const absolute = getNormalizedImportPath(workspaceRoot, projectConfig.localesIndexFile, importPath);
-                        const localeBucket = getLocaleBucket(localeName);
-                        namespaceIndex[namespace][localeBucket].push(absolute);
+                        addNamespaceEntry(namespaceIndex, namespace, localeName, absolute);
                     }
                 });
             });
@@ -148,17 +139,17 @@ const buildNamespaceIndex = async (workspaceRoot, projectConfig, gateway) => {
         }
         const fileName = segments[segments.length - 1].replace('.ts', '');
         const parentDir = segments[segments.length - 2];
-        const localeIndex = segments.findIndex(segment => isSupportedLocale(segment));
+        const localeIndex = segments.findIndex(segment => isSupportedLocale(projectConfig.supportedLocales, segment));
         let locale = null;
         const namespaceCandidates = [];
-        if (isSupportedLocale(fileName)) {
+        if (isSupportedLocale(projectConfig.supportedLocales, fileName)) {
             locale = fileName;
             namespaceCandidates.push(parentDir);
             if (segments.length > 2) {
                 namespaceCandidates.push(segments[0]);
             }
         }
-        else if (isSupportedLocale(parentDir)) {
+        else if (isSupportedLocale(projectConfig.supportedLocales, parentDir)) {
             locale = parentDir;
             namespaceCandidates.push(fileName);
             if (segments.length > 2) {

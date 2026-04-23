@@ -12,11 +12,11 @@ import {
     workspace,
 } from 'vscode';
 import { getExtensionSettings, readProjectConfig } from '../core/config';
-import { buildNamespaceIndex } from '../core/indexer';
+import { buildNamespaceIndex, type INamespaceIndex } from '../core/indexer';
 import { detectI18nReferenceAtPosition } from '../core/parser';
 import { buildCandidates, resolveTranslationLocation } from '../core/resolver';
 import { pickCandidate } from '../ui/quickPick';
-import type { ILocaleCandidate, IWorkspaceFileGateway, TSupportedLocale } from '../types/interfaces';
+import type { ILocaleCandidate, IProjectI18nConfig, IWorkspaceFileGateway, TSupportedLocale } from '../types/interfaces';
 
 const workspaceGateway: IWorkspaceFileGateway = {
     readFile: async (absolutePath: string): Promise<string> => {
@@ -43,6 +43,42 @@ const buildLocaleSearchOrder = (preferredLocale: TSupportedLocale, supportedLoca
     return [preferredLocale, ...filtered];
 };
 
+interface INamespaceIndexCacheEntry {
+    signature: string;
+    expiresAt: number;
+    value: INamespaceIndex;
+}
+
+const namespaceIndexCache = new Map<string, INamespaceIndexCacheEntry>();
+const namespaceIndexCacheTtlMs = 15000;
+
+const getProjectConfigSignature = (projectConfig: IProjectI18nConfig): string =>
+    JSON.stringify({
+        localesRoot: projectConfig.localesRoot,
+        localesIndexFile: projectConfig.localesIndexFile,
+        supportedLocales: projectConfig.supportedLocales,
+    });
+
+const getCachedNamespaceIndex = async (
+    workspaceRoot: string,
+    projectConfig: IProjectI18nConfig,
+): Promise<INamespaceIndex> => {
+    const signature = getProjectConfigSignature(projectConfig);
+    const cacheEntry = namespaceIndexCache.get(workspaceRoot);
+    if (cacheEntry && cacheEntry.signature === signature && cacheEntry.expiresAt > Date.now()) {
+        return cacheEntry.value;
+    }
+
+    const value = await buildNamespaceIndex(workspaceRoot, projectConfig, workspaceGateway);
+    namespaceIndexCache.set(workspaceRoot, {
+        signature: signature,
+        expiresAt: Date.now() + namespaceIndexCacheTtlMs,
+        value: value,
+    });
+
+    return value;
+};
+
 export class I18nDefinitionProvider implements DefinitionProvider {
     async provideDefinition(
         document: TextDocument,
@@ -64,7 +100,7 @@ export class I18nDefinitionProvider implements DefinitionProvider {
             return null;
         }
 
-        const namespaceIndex = await buildNamespaceIndex(workspaceRoot, projectConfig, workspaceGateway);
+        const namespaceIndex = await getCachedNamespaceIndex(workspaceRoot, projectConfig);
         const localeSearchOrder = buildLocaleSearchOrder(settings.preferredLocale, projectConfig.supportedLocales);
         if (detected.kind === 'namespace') {
             let candidates: ILocaleCandidate[] = [];

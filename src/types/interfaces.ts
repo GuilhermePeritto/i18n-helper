@@ -1,4 +1,4 @@
-export type TSupportedLocale = 'pt-BR' | 'en-US';
+export type TSupportedLocale = string;
 
 export interface INamespaceResolutionConfig {
     strategy: 'resourcesIndexFirst';

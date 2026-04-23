@@ -65,6 +65,27 @@ const buildLocaleSearchOrder = (preferredLocale, supportedLocales) => {
     const filtered = uniqueSupported.filter(locale => locale !== preferredLocale);
     return [preferredLocale, ...filtered];
 };
+const namespaceIndexCache = new Map();
+const namespaceIndexCacheTtlMs = 15000;
+const getProjectConfigSignature = (projectConfig) => JSON.stringify({
+    localesRoot: projectConfig.localesRoot,
+    localesIndexFile: projectConfig.localesIndexFile,
+    supportedLocales: projectConfig.supportedLocales,
+});
+const getCachedNamespaceIndex = async (workspaceRoot, projectConfig) => {
+    const signature = getProjectConfigSignature(projectConfig);
+    const cacheEntry = namespaceIndexCache.get(workspaceRoot);
+    if (cacheEntry && cacheEntry.signature === signature && cacheEntry.expiresAt > Date.now()) {
+        return cacheEntry.value;
+    }
+    const value = await (0, indexer_1.buildNamespaceIndex)(workspaceRoot, projectConfig, workspaceGateway);
+    namespaceIndexCache.set(workspaceRoot, {
+        signature: signature,
+        expiresAt: Date.now() + namespaceIndexCacheTtlMs,
+        value: value,
+    });
+    return value;
+};
 class I18nDefinitionProvider {
     async provideDefinition(document, position, _token) {
         const workspaceFolder = vscode_1.workspace.getWorkspaceFolder(document.uri);
@@ -80,7 +101,7 @@ class I18nDefinitionProvider {
         if (!detected) {
             return null;
         }
-        const namespaceIndex = await (0, indexer_1.buildNamespaceIndex)(workspaceRoot, projectConfig, workspaceGateway);
+        const namespaceIndex = await getCachedNamespaceIndex(workspaceRoot, projectConfig);
         const localeSearchOrder = buildLocaleSearchOrder(settings.preferredLocale, projectConfig.supportedLocales);
         if (detected.kind === 'namespace') {
             let candidates = [];

@@ -47,11 +47,20 @@ const defaultProjectConfig = {
         fallbackToFilesystem: true,
     },
 };
-const isSupportedLocale = (value) => value === 'pt-BR' || value === 'en-US';
+const normalizeSupportedLocales = (value) => {
+    if (!value || !value.length) {
+        return [...defaultProjectConfig.supportedLocales];
+    }
+    const uniqueLocales = value
+        .map(locale => locale.trim())
+        .filter(locale => locale.length > 0)
+        .filter((locale, index, list) => list.indexOf(locale) === index);
+    return uniqueLocales.length ? uniqueLocales : [...defaultProjectConfig.supportedLocales];
+};
 const getExtensionSettings = () => {
     const config = vscode_1.workspace.getConfiguration();
     const preferredLocaleRaw = config.get('i18nHelper.preferredLocale', 'pt-BR');
-    const preferredLocale = isSupportedLocale(preferredLocaleRaw) ? preferredLocaleRaw : 'pt-BR';
+    const preferredLocale = preferredLocaleRaw.trim().length ? preferredLocaleRaw.trim() : 'pt-BR';
     return {
         preferredLocale: preferredLocale,
         configFile: config.get('i18nHelper.configFile', 'i18n-helper.config.json'),
@@ -69,13 +78,16 @@ const readProjectConfig = async (workspaceRoot, settings) => {
             defaultNamespace: parsed.defaultNamespace || defaultProjectConfig.defaultNamespace,
             localesRoot: parsed.localesRoot || defaultProjectConfig.localesRoot,
             localesIndexFile: parsed.localesIndexFile || defaultProjectConfig.localesIndexFile,
-            supportedLocales: parsed.supportedLocales || defaultProjectConfig.supportedLocales,
+            supportedLocales: normalizeSupportedLocales(parsed.supportedLocales),
             moduleRoots: parsed.moduleRoots || defaultProjectConfig.moduleRoots,
             namespaceResolution: parsed.namespaceResolution || defaultProjectConfig.namespaceResolution,
         };
     }
     catch {
-        return defaultProjectConfig;
+        return {
+            ...defaultProjectConfig,
+            supportedLocales: [...defaultProjectConfig.supportedLocales],
+        };
     }
 };
 exports.readProjectConfig = readProjectConfig;

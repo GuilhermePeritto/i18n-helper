@@ -1,17 +1,23 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.resources = void 0;
-const en_US_1 = require("./componentes/en-US");
-const en_US_2 = require("./financeiro/nfce/en-US");
-const pt_BR_1 = require("./componentes/pt-BR");
-const pt_BR_2 = require("./financeiro/nfce/pt-BR");
+const en_US_1 = require("./common/en-US");
+const en_US_2 = require("./domain/feature/en-US");
+const es_ES_1 = require("./common/es-ES");
+const es_ES_2 = require("./domain/feature/es-ES");
+const pt_BR_1 = require("./common/pt-BR");
+const pt_BR_2 = require("./domain/feature/pt-BR");
 exports.resources = {
     'en-US': {
-        componentes: en_US_1.enUS,
-        nfce: en_US_2.enUS,
+        common: en_US_1.enUS,
+        feature: en_US_2.enUS,
+    },
+    'es-ES': {
+        common: es_ES_1.esES,
+        feature: es_ES_2.esES,
     },
     'pt-BR': {
-        componentes: pt_BR_1.ptBR,
-        nfce: pt_BR_2.ptBR,
+        common: pt_BR_1.ptBR,
+        feature: pt_BR_2.ptBR,
     },
 };

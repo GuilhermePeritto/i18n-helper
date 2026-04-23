@@ -8,11 +8,9 @@ import {
     type Selection,
     type TextEditor,
 } from 'vscode';
-import { getExtensionSettings } from './core/config';
+import { getExtensionSettings, readProjectConfig } from './core/config';
 import { I18nDefinitionProvider } from './providers/definitionProvider';
 import type { TSupportedLocale } from './types/interfaces';
-
-const supportedLocales: TSupportedLocale[] = ['pt-BR', 'en-US'];
 
 const createStatusBar = (context: ExtensionContext) => {
     const settings = getExtensionSettings();
@@ -39,8 +37,25 @@ const updatePreferredLocale = async (locale: TSupportedLocale): Promise<void> =>
     await config.update('i18nHelper.preferredLocale', locale, true);
 };
 
+const getSupportedLocalesForWorkspace = async (): Promise<TSupportedLocale[]> => {
+    const editor = window.activeTextEditor;
+    if (!editor) {
+        return ['pt-BR', 'en-US'];
+    }
+
+    const workspaceFolder = workspace.getWorkspaceFolder(editor.document.uri);
+    if (!workspaceFolder) {
+        return ['pt-BR', 'en-US'];
+    }
+
+    const settings = getExtensionSettings();
+    const projectConfig = await readProjectConfig(workspaceFolder.uri.fsPath, settings);
+    return projectConfig.supportedLocales.length ? projectConfig.supportedLocales : ['pt-BR', 'en-US'];
+};
+
 const registerCommands = (context: ExtensionContext) => {
     const switchLocaleCommand = commands.registerCommand('i18nHelper.switchLocale', async () => {
+        const supportedLocales = await getSupportedLocalesForWorkspace();
         const picked = await window.showQuickPick(
             supportedLocales.map(locale => ({ label: locale })),
             { placeHolder: 'Selecione o locale preferido' },

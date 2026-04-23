@@ -15,13 +15,23 @@ const defaultProjectConfig: IProjectI18nConfig = {
     },
 };
 
-const isSupportedLocale = (value: string): value is TSupportedLocale => value === 'pt-BR' || value === 'en-US';
+const normalizeSupportedLocales = (value: TSupportedLocale[] | undefined): TSupportedLocale[] => {
+    if (!value || !value.length) {
+        return [...defaultProjectConfig.supportedLocales];
+    }
+
+    const uniqueLocales = value
+        .map(locale => locale.trim())
+        .filter(locale => locale.length > 0)
+        .filter((locale, index, list) => list.indexOf(locale) === index);
+
+    return uniqueLocales.length ? uniqueLocales : [...defaultProjectConfig.supportedLocales];
+};
 
 export const getExtensionSettings = (): IExtensionSettings => {
     const config: WorkspaceConfiguration = workspace.getConfiguration();
     const preferredLocaleRaw = config.get<string>('i18nHelper.preferredLocale', 'pt-BR');
-
-    const preferredLocale = isSupportedLocale(preferredLocaleRaw) ? preferredLocaleRaw : 'pt-BR';
+    const preferredLocale = preferredLocaleRaw.trim().length ? preferredLocaleRaw.trim() : 'pt-BR';
 
     return {
         preferredLocale: preferredLocale,
@@ -40,11 +50,14 @@ export const readProjectConfig = async (workspaceRoot: string, settings: IExtens
             defaultNamespace: parsed.defaultNamespace || defaultProjectConfig.defaultNamespace,
             localesRoot: parsed.localesRoot || defaultProjectConfig.localesRoot,
             localesIndexFile: parsed.localesIndexFile || defaultProjectConfig.localesIndexFile,
-            supportedLocales: parsed.supportedLocales || defaultProjectConfig.supportedLocales,
+            supportedLocales: normalizeSupportedLocales(parsed.supportedLocales),
             moduleRoots: parsed.moduleRoots || defaultProjectConfig.moduleRoots,
             namespaceResolution: parsed.namespaceResolution || defaultProjectConfig.namespaceResolution,
         };
     } catch {
-        return defaultProjectConfig;
+        return {
+            ...defaultProjectConfig,
+            supportedLocales: [...defaultProjectConfig.supportedLocales],
+        };
     }
 };

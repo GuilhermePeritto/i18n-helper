@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 
 export const Sample = () => {
-    const { t: tNfce } = useTranslation('nfce');
+    const { t: tFeature } = useTranslation('feature');
     const { t } = useTranslation();
 
     return (
         <>
-            <span>{tNfce('data')}</span>
-            <span>{t('componentes:descricao')}</span>
+            <span>{tFeature('date')}</span>
+            <span>{t('common:description')}</span>
         </>
     );
 };

@@ -2,7 +2,7 @@
     "defaultNamespace": "global",
     "localesRoot": "src/__tests__/fixtures/src/i18n/locales",
     "localesIndexFile": "src/__tests__/fixtures/src/i18n/locales/index.ts",
-    "supportedLocales": ["pt-BR", "en-US"],
+    "supportedLocales": ["pt-BR", "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "ja-JP", "zh-CN", "ru-RU", "ar-SA", "hi-IN", "ko-KR", "nl-NL"],
     "moduleRoots": ["src/__tests__/fixtures/src/modules", "src/__tests__/fixtures/src/components", "src/__tests__/fixtures/src/hooks"],
     "namespaceResolution": {
         "strategy": "resourcesIndexFirst",

@@ -4,7 +4,6 @@ exports.deactivate = exports.activate = void 0;
 const vscode_1 = require("vscode");
 const config_1 = require("./core/config");
 const definitionProvider_1 = require("./providers/definitionProvider");
-const supportedLocales = ['pt-BR', 'en-US'];
 const createStatusBar = (context) => {
     const settings = (0, config_1.getExtensionSettings)();
     if (!settings.enableStatusBarLocaleSwitch) {
@@ -27,8 +26,22 @@ const updatePreferredLocale = async (locale) => {
     const config = vscode_1.workspace.getConfiguration();
     await config.update('i18nHelper.preferredLocale', locale, true);
 };
+const getSupportedLocalesForWorkspace = async () => {
+    const editor = vscode_1.window.activeTextEditor;
+    if (!editor) {
+        return ['pt-BR', 'en-US'];
+    }
+    const workspaceFolder = vscode_1.workspace.getWorkspaceFolder(editor.document.uri);
+    if (!workspaceFolder) {
+        return ['pt-BR', 'en-US'];
+    }
+    const settings = (0, config_1.getExtensionSettings)();
+    const projectConfig = await (0, config_1.readProjectConfig)(workspaceFolder.uri.fsPath, settings);
+    return projectConfig.supportedLocales.length ? projectConfig.supportedLocales : ['pt-BR', 'en-US'];
+};
 const registerCommands = (context) => {
     const switchLocaleCommand = vscode_1.commands.registerCommand('i18nHelper.switchLocale', async () => {
+        const supportedLocales = await getSupportedLocalesForWorkspace();
         const picked = await vscode_1.window.showQuickPick(supportedLocales.map(locale => ({ label: locale })), { placeHolder: 'Selecione o locale preferido' });
         if (!picked) {
             return;

@@ -1,15 +1,21 @@
-import { enUS as componentesEnUS } from './componentes/en-US';
-import { enUS as nfceEnUS } from './financeiro/nfce/en-US';
-import { ptBR as componentesPtBR } from './componentes/pt-BR';
-import { ptBR as nfcePtBR } from './financeiro/nfce/pt-BR';
+import { enUS as commonEnUS } from './common/en-US';
+import { enUS as featureEnUS } from './domain/feature/en-US';
+import { esES as commonEsES } from './common/es-ES';
+import { esES as featureEsES } from './domain/feature/es-ES';
+import { ptBR as commonPtBR } from './common/pt-BR';
+import { ptBR as featurePtBR } from './domain/feature/pt-BR';
 
 export const resources = {
     'en-US': {
-        componentes: componentesEnUS,
-        nfce: nfceEnUS,
+        common: commonEnUS,
+        feature: featureEnUS,
+    },
+    'es-ES': {
+        common: commonEsES,
+        feature: featureEsES,
     },
     'pt-BR': {
-        componentes: componentesPtBR,
-        nfce: nfcePtBR,
+        common: commonPtBR,
+        feature: featurePtBR,
     },
 };

@@ -8,8 +8,7 @@ interface INamespaceImportMap {
 
 export interface INamespaceIndex {
     [namespace: string]: {
-        'pt-BR': string[];
-        'en-US': string[];
+        [locale: string]: string[];
     };
 }
 
@@ -50,9 +49,8 @@ const parseResourcesObject = (sourceFile: ts.SourceFile): ts.ObjectLiteralExpres
     return null;
 };
 
-const getLocaleBucket = (locale: TSupportedLocale): 'pt-BR' | 'en-US' => (locale === 'pt-BR' ? 'pt-BR' : 'en-US');
-
-const isSupportedLocale = (value: string): value is TSupportedLocale => value === 'pt-BR' || value === 'en-US';
+const isSupportedLocale = (supportedLocales: TSupportedLocale[], value: string): value is TSupportedLocale =>
+    supportedLocales.includes(value);
 
 const addNamespaceEntry = (namespaceIndex: INamespaceIndex, namespace: string, locale: TSupportedLocale, filePath: string): void => {
     if (!namespace) {
@@ -60,15 +58,15 @@ const addNamespaceEntry = (namespaceIndex: INamespaceIndex, namespace: string, l
     }
 
     if (!namespaceIndex[namespace]) {
-        namespaceIndex[namespace] = {
-            'pt-BR': [],
-            'en-US': [],
-        };
+        namespaceIndex[namespace] = {};
     }
 
-    const localeBucket = getLocaleBucket(locale);
-    if (!namespaceIndex[namespace][localeBucket].includes(filePath)) {
-        namespaceIndex[namespace][localeBucket].push(filePath);
+    if (!namespaceIndex[namespace][locale]) {
+        namespaceIndex[namespace][locale] = [];
+    }
+
+    if (!namespaceIndex[namespace][locale].includes(filePath)) {
+        namespaceIndex[namespace][locale].push(filePath);
     }
 };
 
@@ -94,7 +92,7 @@ export const buildNamespaceIndex = async (
                 }
                 const localeName =
                     ts.isStringLiteral(property.name) || ts.isIdentifier(property.name) ? property.name.text : '';
-                if (localeName !== 'pt-BR' && localeName !== 'en-US') {
+                if (!isSupportedLocale(projectConfig.supportedLocales, localeName)) {
                     return;
                 }
                 if (!ts.isObjectLiteralExpression(property.initializer)) {
@@ -115,15 +113,8 @@ export const buildNamespaceIndex = async (
                         if (!importPath) {
                             return;
                         }
-                        if (!namespaceIndex[namespace]) {
-                            namespaceIndex[namespace] = {
-                                'pt-BR': [],
-                                'en-US': [],
-                            };
-                        }
                         const absolute = getNormalizedImportPath(workspaceRoot, projectConfig.localesIndexFile, importPath);
-                        const localeBucket = getLocaleBucket(localeName);
-                        namespaceIndex[namespace][localeBucket].push(absolute);
+                        addNamespaceEntry(namespaceIndex, namespace, localeName, absolute);
                     }
                 });
             });
@@ -140,25 +131,25 @@ export const buildNamespaceIndex = async (
 
         const fileName = segments[segments.length - 1].replace('.ts', '');
         const parentDir = segments[segments.length - 2];
-        const localeIndex = segments.findIndex(segment => isSupportedLocale(segment));
+        const localeIndex = segments.findIndex(segment => isSupportedLocale(projectConfig.supportedLocales, segment));
 
         let locale: TSupportedLocale | null = null;
         const namespaceCandidates: string[] = [];
 
-        if (isSupportedLocale(fileName)) {
+        if (isSupportedLocale(projectConfig.supportedLocales, fileName)) {
             locale = fileName;
             namespaceCandidates.push(parentDir);
             if (segments.length > 2) {
                 namespaceCandidates.push(segments[0]);
             }
-        } else if (isSupportedLocale(parentDir)) {
+        } else if (isSupportedLocale(projectConfig.supportedLocales, parentDir)) {
             locale = parentDir;
             namespaceCandidates.push(fileName);
             if (segments.length > 2) {
                 namespaceCandidates.push(segments[0]);
             }
         } else if (localeIndex >= 0) {
-            locale = segments[localeIndex] as TSupportedLocale;
+            locale = segments[localeIndex];
             if (segments[localeIndex + 1]) {
                 namespaceCandidates.push(segments[localeIndex + 1]);
             }
@@ -172,7 +163,7 @@ export const buildNamespaceIndex = async (
 
         const uniqueNamespaces = namespaceCandidates.filter((namespace, index) => namespaceCandidates.indexOf(namespace) === index);
         uniqueNamespaces.forEach(namespace => {
-            addNamespaceEntry(namespaceIndex, namespace, locale as TSupportedLocale, file);
+            addNamespaceEntry(namespaceIndex, namespace, locale, file);
         });
     });
 

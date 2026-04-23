@@ -1,1 +1,0 @@
-export const enUS = { nfceComumTituloPlural: 'NFC-e' };
