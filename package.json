@@ -1,0 +1,73 @@
+{
+    "name": "i18n-helper",
+    "displayName": "i18n Helper",
+    "description": "Go to definition inteligente para chaves react-i18next com resolução por contexto de módulo.",
+    "version": "0.0.3",
+    "publisher": "i18nhelper",
+    "engines": {
+        "vscode": "^1.90.0"
+    },
+    "categories": [
+        "Other"
+    ],
+    "activationEvents": [
+        "onCommand:i18nHelper.switchLocale",
+        "onStartupFinished",
+        "onLanguage:typescript",
+        "onLanguage:typescriptreact",
+        "onLanguage:javascript",
+        "onLanguage:javascriptreact"
+    ],
+    "main": "./dist/extension.js",
+    "contributes": {
+        "commands": [
+            {
+                "command": "i18nHelper.switchLocale",
+                "title": "i18n: Trocar locale preferido"
+            }
+        ],
+        "configuration": {
+            "title": "i18n Helper",
+            "properties": {
+                "i18nHelper.preferredLocale": {
+                    "type": "string",
+                    "enum": [
+                        "pt-BR",
+                        "en-US"
+                    ],
+                    "default": "pt-BR",
+                    "description": "Locale preferido para abrir o arquivo de tradução."
+                },
+                "i18nHelper.configFile": {
+                    "type": "string",
+                    "default": "i18n-helper.config.json",
+                    "description": "Arquivo de contrato de configuração do projeto."
+                },
+                "i18nHelper.fallbackToQuickPick": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Quando houver empate de candidatos, exibir seleção manual."
+                },
+                "i18nHelper.enableStatusBarLocaleSwitch": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Exibe item na status bar para alternar locale."
+                }
+            }
+        }
+    },
+    "scripts": {
+        "build": "tsc -p ./tsconfig.json",
+        "watch": "tsc -p ./tsconfig.json --watch",
+        "test": "npm run build && node ./dist/__tests__/core.test.js",
+        "package:vsix": "mkdir -p versions && npx -y -p node@20 -p @vscode/vsce -c \"vsce package --allow-missing-repository --skip-license\" && mv -f ./*.vsix versions/",
+        "release:patch": "npm version patch --no-git-tag-version && npm run package:vsix"
+    },
+    "dependencies": {
+        "typescript": "^5.3.3"
+    },
+    "devDependencies": {
+        "@types/node": "^20.17.0",
+        "@types/vscode": "^1.90.0"
+    }
+}

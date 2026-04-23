@@ -1,0 +1,11 @@
+{
+    "defaultNamespace": "global",
+    "localesRoot": "src/__tests__/fixtures/src/i18n/locales",
+    "localesIndexFile": "src/__tests__/fixtures/src/i18n/locales/index.ts",
+    "supportedLocales": ["pt-BR", "en-US"],
+    "moduleRoots": ["src/__tests__/fixtures/src/modules", "src/__tests__/fixtures/src/components", "src/__tests__/fixtures/src/hooks"],
+    "namespaceResolution": {
+        "strategy": "resourcesIndexFirst",
+        "fallbackToFilesystem": true
+    }
+}
