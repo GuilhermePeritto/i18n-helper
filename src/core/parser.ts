@@ -23,6 +23,19 @@ const getCallExpressionAtOffset = (node: ts.Node, offset: number): ts.CallExpres
     return result;
 };
 
+const getCallExpressionNearOffset = (node: ts.Node, offset: number): ts.CallExpression | null => {
+    for (const currentOffset of [offset, offset - 1, offset + 1]) {
+        if (currentOffset < 0) {
+            continue;
+        }
+        const candidate = getCallExpressionAtOffset(node, currentOffset);
+        if (candidate) {
+            return candidate;
+        }
+    }
+    return null;
+};
+
 const collectTranslationBindings = (sourceFile: ts.SourceFile): ITranslationBinding[] => {
     const bindings: ITranslationBinding[] = [];
 
@@ -67,13 +80,34 @@ const getCallIdentifier = (expression: ts.LeftHandSideExpression): string => {
     return '';
 };
 
+const isOffsetWithinNode = (offset: number, node: ts.Node): boolean => offset >= node.getStart() && offset <= node.getEnd();
+
+const resolveNamespaceAndKey = (
+    rawValue: string,
+    defaultNamespace: string,
+    nearestBinding: ITranslationBinding | undefined,
+): { namespace: string; key: string } => {
+    if (!rawValue.includes(':')) {
+        return {
+            namespace: nearestBinding?.namespace || defaultNamespace,
+            key: rawValue,
+        };
+    }
+
+    const [namespacePart, ...keyParts] = rawValue.split(':');
+    return {
+        namespace: namespacePart,
+        key: keyParts.join(':'),
+    };
+};
+
 export const detectI18nReferenceAtPosition = (
     sourceText: string,
     cursorOffset: number,
     defaultNamespace: string,
 ): IDetectedI18nReference | null => {
     const sourceFile = ts.createSourceFile('file.tsx', sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const callExpression = getCallExpressionAtOffset(sourceFile, cursorOffset);
+    const callExpression = getCallExpressionNearOffset(sourceFile, cursorOffset);
 
     if (!callExpression || callExpression.arguments.length === 0) {
         return null;
@@ -84,7 +118,9 @@ export const detectI18nReferenceAtPosition = (
         return null;
     }
 
-    if (cursorOffset < firstArg.getStart() || cursorOffset > firstArg.getEnd()) {
+    const isCursorOnFirstArgument = isOffsetWithinNode(cursorOffset, firstArg);
+    const isCursorOnCallTarget = isOffsetWithinNode(cursorOffset, callExpression.expression);
+    if (!isCursorOnFirstArgument && !isCursorOnCallTarget) {
         return null;
     }
 
@@ -105,22 +141,21 @@ export const detectI18nReferenceAtPosition = (
     }
 
     const bindings = collectTranslationBindings(sourceFile);
-    const bindingNames = bindings.map(item => item.alias);
-    if (expressionName !== 't' && !bindingNames.includes(expressionName)) {
+    const bindingNames = new Set(bindings.map(item => item.alias));
+    if (expressionName !== 't' && !bindingNames.has(expressionName)) {
         return null;
     }
 
-    const nearestBinding = bindings
-        .filter(item => item.alias === expressionName && item.declarationPos <= callExpression.getStart())
-        .sort((a, b) => b.declarationPos - a.declarationPos)[0];
+    let nearestBinding: ITranslationBinding | undefined;
+    for (let index = bindings.length - 1; index >= 0; index -= 1) {
+        const binding = bindings[index];
+        if (binding.alias === expressionName && binding.declarationPos <= callExpression.getStart()) {
+            nearestBinding = binding;
+            break;
+        }
+    }
 
-    const hasInlineNamespace = rawValue.includes(':');
-    const namespace = hasInlineNamespace
-        ? rawValue.split(':')[0]
-        : nearestBinding && nearestBinding.namespace
-            ? nearestBinding.namespace
-            : defaultNamespace;
-    const key = hasInlineNamespace ? rawValue.split(':').slice(1).join(':') : rawValue;
+    const { namespace, key } = resolveNamespaceAndKey(rawValue, defaultNamespace, nearestBinding);
 
     return {
         kind: 'translation',

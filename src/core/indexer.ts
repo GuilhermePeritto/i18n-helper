@@ -161,7 +161,7 @@ export const buildNamespaceIndex = async (
             return;
         }
 
-        const uniqueNamespaces = namespaceCandidates.filter((namespace, index) => namespaceCandidates.indexOf(namespace) === index);
+        const uniqueNamespaces = [...new Set(namespaceCandidates)];
         uniqueNamespaces.forEach(namespace => {
             addNamespaceEntry(namespaceIndex, namespace, locale, file);
         });

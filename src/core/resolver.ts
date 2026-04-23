@@ -54,6 +54,8 @@ const scoreByNamespaceFit = (namespace: string, locale: TSupportedLocale, locale
     return score;
 };
 
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const sortCandidates = (a: ILocaleCandidate, b: ILocaleCandidate): number => {
     if (b.score !== a.score) {
         return b.score - a.score;
@@ -67,8 +69,9 @@ const sortCandidates = (a: ILocaleCandidate, b: ILocaleCandidate): number => {
 };
 
 const findKeyPosition = (sourceText: string, keyPath: string): { line: number; column: number } | null => {
-    const keyPattern = keyPath.split('.').join('\\s*[:.]\\s*');
-    const regex = new RegExp(`['"]${keyPath}['"]\\s*:|\\b${keyPattern}\\b\\s*:`);
+    const safeKeyPath = escapeRegExp(keyPath);
+    const keyPattern = safeKeyPath.split('\\.').join('\\s*[:.]\\s*');
+    const regex = new RegExp(`['"]${safeKeyPath}['"]\\s*:|\\b${keyPattern}\\b\\s*:`);
     const match = regex.exec(sourceText);
     if (!match) {
         return null;

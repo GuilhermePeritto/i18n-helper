@@ -75,6 +75,7 @@ const scoreByNamespaceFit = (namespace, locale, localeFilePath) => {
     score -= segments.length;
     return score;
 };
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const sortCandidates = (a, b) => {
     if (b.score !== a.score) {
         return b.score - a.score;
@@ -85,8 +86,9 @@ const sortCandidates = (a, b) => {
     return a.labelValue.localeCompare(b.labelValue);
 };
 const findKeyPosition = (sourceText, keyPath) => {
-    const keyPattern = keyPath.split('.').join('\\s*[:.]\\s*');
-    const regex = new RegExp(`['"]${keyPath}['"]\\s*:|\\b${keyPattern}\\b\\s*:`);
+    const safeKeyPath = escapeRegExp(keyPath);
+    const keyPattern = safeKeyPath.split('\\.').join('\\s*[:.]\\s*');
+    const regex = new RegExp(`['"]${safeKeyPath}['"]\\s*:|\\b${keyPattern}\\b\\s*:`);
     const match = regex.exec(sourceText);
     if (!match) {
         return null;

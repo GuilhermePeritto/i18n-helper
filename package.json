@@ -4,7 +4,7 @@
     "description": "Go to definition inteligente para chaves react-i18next com resolução por contexto de módulo.",
     "icon": "assets/icon.png",
     "license": "MIT",
-    "version": "0.0.10",
+    "version": "0.0.20",
     "publisher": "Peritto",
     "keywords": [
         "i18n",
@@ -26,15 +26,16 @@
         "dist/providers/**",
         "dist/types/**",
         "dist/ui/**",
+        "node_modules/typescript/**",
         "assets/icon.png",
         "README.md",
         "CHANGELOG.md",
         "LICENSE*",
         "package.json",
-        "i18n-helper.config.example.json"
+        "i18n-toolkit.config.example.json"
     ],
     "activationEvents": [
-        "onCommand:i18nHelper.switchLocale",
+        "onCommand:i18nToolkit.switchLocale",
         "onStartupFinished",
         "onLanguage:typescript",
         "onLanguage:typescriptreact",
@@ -45,29 +46,29 @@
     "contributes": {
         "commands": [
             {
-                "command": "i18nHelper.switchLocale",
+                "command": "i18nToolkit.switchLocale",
                 "title": "i18n: Trocar locale preferido"
             }
         ],
         "configuration": {
-            "title": "i18n Helper",
+            "title": "i18n Toolkit",
             "properties": {
-                "i18nHelper.preferredLocale": {
+                "i18nToolkit.preferredLocale": {
                     "type": "string",
                     "default": "pt-BR",
                     "description": "Locale preferido para abrir o arquivo de tradução (deve existir em supportedLocales)."
                 },
-                "i18nHelper.configFile": {
+                "i18nToolkit.configFile": {
                     "type": "string",
-                    "default": "i18n-helper.config.json",
+                    "default": "i18n-toolkit.config.json",
                     "description": "Arquivo de contrato de configuração do projeto."
                 },
-                "i18nHelper.fallbackToQuickPick": {
+                "i18nToolkit.fallbackToQuickPick": {
                     "type": "boolean",
                     "default": true,
                     "description": "Quando houver empate de candidatos, exibir seleção manual."
                 },
-                "i18nHelper.enableStatusBarLocaleSwitch": {
+                "i18nToolkit.enableStatusBarLocaleSwitch": {
                     "type": "boolean",
                     "default": true,
                     "description": "Exibe item na status bar para alternar locale."

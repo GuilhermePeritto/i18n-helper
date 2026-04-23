@@ -1,4 +1,4 @@
-# i18n Helper
+# i18n Toolkit
 
 Extensão para VS Code/Cursor que adiciona navegação de definição para chaves de tradução em projetos com `react-i18next`.
 
@@ -43,7 +43,7 @@ export const ExampleCard = () => {
 ### Via Marketplace (recomendado)
 
 1. Abra a aba de extensões no VS Code.
-2. Busque por `i18n Helper`.
+2. Busque por `i18n Toolkit`.
 3. Clique em Install.
 
 ### Via VSIX
@@ -62,7 +62,7 @@ export const ExampleCard = () => {
 
 ## Configuração
 
-A extensão lê `i18n-helper.config.json` na raiz do workspace (configurável por setting).
+A extensão lê `i18n-toolkit.config.json` na raiz do workspace (configurável por setting).
 
 Exemplo:
 
@@ -82,10 +82,10 @@ Exemplo:
 
 Settings da extensão:
 
-- `i18nHelper.preferredLocale`
-- `i18nHelper.configFile`
-- `i18nHelper.fallbackToQuickPick`
-- `i18nHelper.enableStatusBarLocaleSwitch`
+- `i18nToolkit.preferredLocale`
+- `i18nToolkit.configFile`
+- `i18nToolkit.fallbackToQuickPick`
+- `i18nToolkit.enableStatusBarLocaleSwitch`
 
 ## Scripts
 
