@@ -1,11 +1,11 @@
 {
-    "name": "i18n-helper",
-    "displayName": "i18n Helper",
+    "name": "i18n-toolkit",
+    "displayName": "I18n Toolkit",
     "description": "Go to definition inteligente para chaves react-i18next com resolução por contexto de módulo.",
     "icon": "assets/icon.png",
     "license": "MIT",
-    "version": "0.0.6",
-    "publisher": "i18nhelper",
+    "version": "0.0.10",
+    "publisher": "Peritto",
     "keywords": [
         "i18n",
         "react-i18next",
