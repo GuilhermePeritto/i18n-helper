@@ -2,7 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import assert from 'node:assert/strict';
 import { buildNamespaceIndex } from '../core/indexer';
-import { detectI18nReferenceAtPosition, detectTranslationAtPosition } from '../core/parser';
+import { detectAllTranslations, detectI18nReferenceAtPosition, detectTranslationAtPosition } from '../core/parser';
 import { resolveTranslationLocation } from '../core/resolver';
 import type { IProjectI18nConfig, IWorkspaceFileGateway } from '../types/interfaces';
 
@@ -90,6 +90,59 @@ const run = async (): Promise<void> => {
     assert.ok(inlineDetected);
     assert.equal(inlineDetected.namespace, 'common');
     assert.equal(inlineDetected.key, 'description');
+
+    const detectedTranslations = detectAllTranslations(sampleContent, projectConfig.defaultNamespace);
+    assert.ok(detectedTranslations.some(item => item.namespace === 'feature' && item.key === 'date'));
+    assert.ok(detectedTranslations.some(item => item.namespace === 'feature' && item.key === 'missing.key'));
+    assert.ok(detectedTranslations.some(item => item.namespace === 'common' && item.key === 'description'));
+
+    // array namespace: useTranslation(['feature', 'common']) should expose all namespaces
+    const multiNsItem = detectedTranslations.find(item => item.key === 'description' && item.namespaces !== undefined);
+    assert.ok(multiNsItem, 'should detect array namespace binding');
+    assert.deepEqual(multiNsItem?.namespaces, ['feature', 'common']);
+
+    // pluralization: tFeature('pluralKey', { count: 1 }) — file has pluralKey_one / pluralKey_other
+    const pluralResolved = await resolveTranslationLocation(
+        index,
+        'feature',
+        'pluralKey',
+        'pt-BR',
+        sampleFile,
+        async filePath => gateway.readFile(filePath),
+    );
+    assert.ok(pluralResolved.best, 'should find pluralKey via _one/_other suffix');
+
+    // spread pattern: key in global/sub/pt-BR.ts resolved via namespace 'global'
+    const spreadResolved = await resolveTranslationLocation(
+        index,
+        'global',
+        'spreadKey',
+        'pt-BR',
+        sampleFile,
+        async filePath => gateway.readFile(filePath),
+    );
+    assert.ok(spreadResolved.best, 'should find spreadKey inside global namespace sub-file');
+
+    // parent namespace from filesystem scan: 'domain' gets domain/feature/pt-BR.ts via scan
+    const parentNsResolved = await resolveTranslationLocation(
+        index,
+        'domain',
+        'date',
+        'pt-BR',
+        sampleFile,
+        async filePath => gateway.readFile(filePath),
+    );
+    assert.ok(parentNsResolved.best, 'filesystem scan should add sub-files to parent namespace');
+
+    const missingResolution = await resolveTranslationLocation(
+        index,
+        'feature',
+        'missing.key',
+        'pt-BR',
+        sampleFile,
+        async filePath => gateway.readFile(filePath),
+    );
+    assert.equal(missingResolution.best, null);
 
     const namespaceTarget = "useTranslation('feature')";
     const namespaceOffset = sampleContent.indexOf(namespaceTarget) + namespaceTarget.indexOf('feature') + 1;

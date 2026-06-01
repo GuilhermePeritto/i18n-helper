@@ -1,13 +1,19 @@
 import {
     commands,
+    Diagnostic,
+    DiagnosticSeverity,
     ExtensionContext,
     languages,
+    Range,
+    TextDocument,
     StatusBarAlignment,
     window,
     workspace,
 } from 'vscode';
 import { getExtensionSettings, readProjectConfig } from './core/config';
+import { detectAllTranslations } from './core/parser';
 import { I18nDefinitionProvider } from './providers/definitionProvider';
+import { loadI18nValidationContext, validateTranslationReference } from './providers/definitionProvider';
 import type { TSupportedLocale } from './types/interfaces';
 
 const extensionLabel = 'i18n Toolkit';
@@ -40,6 +46,75 @@ const registerDefinitionProvider = (context: ExtensionContext) => {
     } catch (error) {
         showExtensionError('falha ao registrar provider de definição da extensão', error);
     }
+};
+
+const supportedLanguageIds = new Set(['typescriptreact', 'typescript', 'javascript', 'javascriptreact']);
+
+const shouldValidateDocument = (document: TextDocument): boolean => supportedLanguageIds.has(document.languageId);
+
+const createMissingTranslationMessage = (namespace: string, key: string): string =>
+    `Chave de tradução não encontrada: "${namespace}:${key}".`;
+
+const updateDocumentDiagnostics = async (
+    document: TextDocument,
+    collection: ReturnType<typeof languages.createDiagnosticCollection>,
+): Promise<void> => {
+    if (!shouldValidateDocument(document)) {
+        collection.delete(document.uri);
+        return;
+    }
+
+    const workspaceFolder = workspace.getWorkspaceFolder(document.uri);
+    if (!workspaceFolder) {
+        collection.delete(document.uri);
+        return;
+    }
+
+    const workspaceRoot = workspaceFolder.uri.fsPath;
+    const settings = getExtensionSettings();
+    const projectConfig = await readProjectConfig(workspaceRoot, settings);
+    const detectedTranslations = detectAllTranslations(document.getText(), projectConfig.defaultNamespace);
+    const validationContext = await loadI18nValidationContext(workspaceRoot, document.uri.fsPath);
+    const diagnostics: Diagnostic[] = [];
+
+    for (const detected of detectedTranslations) {
+        const result = await validateTranslationReference(detected, validationContext);
+        if (!result.found) {
+            const start = document.positionAt(result.keyRangeStart);
+            const end = document.positionAt(result.keyRangeEnd);
+            diagnostics.push(
+                new Diagnostic(
+                    new Range(start, end),
+                    createMissingTranslationMessage(result.namespace, result.key),
+                    DiagnosticSeverity.Warning,
+                ),
+            );
+        }
+    }
+
+    collection.set(document.uri, diagnostics);
+};
+
+const registerDiagnostics = (context: ExtensionContext) => {
+    const collection = languages.createDiagnosticCollection('i18nToolkit');
+    context.subscriptions.push(collection);
+
+    const refreshDocument = (document: TextDocument) => {
+        void updateDocumentDiagnostics(document, collection);
+    };
+
+    workspace.textDocuments.forEach(document => {
+        refreshDocument(document);
+    });
+
+    context.subscriptions.push(workspace.onDidOpenTextDocument(refreshDocument));
+    context.subscriptions.push(workspace.onDidSaveTextDocument(refreshDocument));
+    context.subscriptions.push(workspace.onDidChangeTextDocument(event => {
+        refreshDocument(event.document);
+    }));
+    context.subscriptions.push(workspace.onDidCloseTextDocument(document => {
+        collection.delete(document.uri);
+    }));
 };
 
 const updatePreferredLocale = async (locale: TSupportedLocale): Promise<void> => {
@@ -83,6 +158,7 @@ export const activate = (context: ExtensionContext): void => {
     try {
         registerCommands(context);
         registerDefinitionProvider(context);
+        registerDiagnostics(context);
         createStatusBar(context);
     } catch (error) {
         showExtensionError('falha ao ativar extensão', error);

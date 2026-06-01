@@ -7,6 +7,7 @@ const es_ES_1 = require("./common/es-ES");
 const es_ES_2 = require("./domain/feature/es-ES");
 const pt_BR_1 = require("./common/pt-BR");
 const pt_BR_2 = require("./domain/feature/pt-BR");
+const pt_BR_3 = require("./global/pt-BR");
 exports.resources = {
     'en-US': {
         common: en_US_1.enUS,
@@ -19,5 +20,6 @@ exports.resources = {
     'pt-BR': {
         common: pt_BR_1.ptBR,
         feature: pt_BR_2.ptBR,
+        global: pt_BR_3.ptBR,
     },
 };

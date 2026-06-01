@@ -56,6 +56,8 @@ const scoreByNamespaceFit = (namespace: string, locale: TSupportedLocale, locale
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const PLURAL_SUFFIXES = ['_one', '_other', '_zero', '_two', '_few', '_many'];
+
 const sortCandidates = (a: ILocaleCandidate, b: ILocaleCandidate): number => {
     if (b.score !== a.score) {
         return b.score - a.score;
@@ -68,7 +70,7 @@ const sortCandidates = (a: ILocaleCandidate, b: ILocaleCandidate): number => {
     return a.labelValue.localeCompare(b.labelValue);
 };
 
-const findKeyPosition = (sourceText: string, keyPath: string): { line: number; column: number } | null => {
+const findKeyPositionExact = (sourceText: string, keyPath: string): { line: number; column: number } | null => {
     const safeKeyPath = escapeRegExp(keyPath);
     const keyPattern = safeKeyPath.split('\\.').join('\\s*[:.]\\s*');
     const regex = new RegExp(`['"]${safeKeyPath}['"]\\s*:|\\b${keyPattern}\\b\\s*:`);
@@ -82,6 +84,20 @@ const findKeyPosition = (sourceText: string, keyPath: string): { line: number; c
         line: lines.length - 1,
         column: lines[lines.length - 1].length,
     };
+};
+
+const findKeyPosition = (sourceText: string, keyPath: string): { line: number; column: number } | null => {
+    const direct = findKeyPositionExact(sourceText, keyPath);
+    if (direct) {
+        return direct;
+    }
+    for (const suffix of PLURAL_SUFFIXES) {
+        const plural = findKeyPositionExact(sourceText, keyPath + suffix);
+        if (plural) {
+            return plural;
+        }
+    }
+    return null;
 };
 
 export const buildCandidates = (

@@ -23,6 +23,7 @@ export interface IExtensionSettings {
 
 export interface IDetectedTranslation {
     namespace: string;
+    namespaces?: string[];
     key: string;
     keyRangeStart: number;
     keyRangeEnd: number;
@@ -31,10 +32,25 @@ export interface IDetectedTranslation {
 export interface IDetectedI18nReference {
     kind: 'translation' | 'namespace';
     namespace: string;
+    namespaces?: string[];
     key: string;
     keyRangeStart: number;
     keyRangeEnd: number;
 }
+
+export interface ITranslationValidationSuccess {
+    found: true;
+}
+
+export interface ITranslationValidationMissing {
+    found: false;
+    namespace: string;
+    key: string;
+    keyRangeStart: number;
+    keyRangeEnd: number;
+}
+
+export type TTranslationValidationResult = ITranslationValidationSuccess | ITranslationValidationMissing;
 
 export interface ILocaleCandidate {
     filePath: string;

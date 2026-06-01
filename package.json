@@ -4,7 +4,7 @@
     "description": "Go to definition inteligente para chaves react-i18next com resolução por contexto de módulo.",
     "icon": "assets/icon.png",
     "license": "MIT",
-    "version": "0.0.20",
+    "version": "0.0.21",
     "publisher": "Peritto",
     "keywords": [
         "i18n",

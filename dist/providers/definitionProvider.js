@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.I18nDefinitionProvider = void 0;
+exports.I18nDefinitionProvider = exports.loadI18nValidationContext = exports.validateTranslationReference = void 0;
 const path = __importStar(require("path"));
 const vscode_1 = require("vscode");
 const config_1 = require("../core/config");
@@ -115,6 +115,45 @@ const resolveTiedCandidatePath = async (candidates, fallbackToQuickPick) => {
     const picked = await (0, quickPick_1.pickCandidate)(ties);
     return picked ? picked.filePath : null;
 };
+const hasTranslationInAnyLocale = async (detected, context) => {
+    const namespacesToCheck = detected.namespaces ?? [detected.namespace];
+    const localeSearchOrder = buildLocaleSearchOrder(context.preferredLocale, context.projectConfig.supportedLocales);
+    for (const ns of namespacesToCheck) {
+        for (const locale of localeSearchOrder) {
+            const localeResolution = await (0, resolver_1.resolveTranslationLocation)(context.namespaceIndex, ns, detected.key, locale, context.sourceFilePath, async (filePath) => workspaceGateway.readFile(filePath));
+            if (localeResolution.best) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+const validateTranslationReference = async (detected, context) => {
+    const found = await hasTranslationInAnyLocale(detected, context);
+    if (found) {
+        return { found: true };
+    }
+    return {
+        found: false,
+        namespace: detected.namespace,
+        key: detected.key,
+        keyRangeStart: detected.keyRangeStart,
+        keyRangeEnd: detected.keyRangeEnd,
+    };
+};
+exports.validateTranslationReference = validateTranslationReference;
+const loadI18nValidationContext = async (workspaceRoot, sourceFilePath) => {
+    const settings = (0, config_1.getExtensionSettings)();
+    const projectConfig = await (0, config_1.readProjectConfig)(workspaceRoot, settings);
+    const namespaceIndex = await getCachedNamespaceIndex(workspaceRoot, projectConfig);
+    return {
+        sourceFilePath: sourceFilePath,
+        namespaceIndex: namespaceIndex,
+        projectConfig: projectConfig,
+        preferredLocale: settings.preferredLocale,
+    };
+};
+exports.loadI18nValidationContext = loadI18nValidationContext;
 class I18nDefinitionProvider {
     async provideDefinition(document, position, _token) {
         try {

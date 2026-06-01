@@ -76,6 +76,7 @@ const scoreByNamespaceFit = (namespace, locale, localeFilePath) => {
     return score;
 };
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const PLURAL_SUFFIXES = ['_one', '_other', '_zero', '_two', '_few', '_many'];
 const sortCandidates = (a, b) => {
     if (b.score !== a.score) {
         return b.score - a.score;
@@ -85,7 +86,7 @@ const sortCandidates = (a, b) => {
     }
     return a.labelValue.localeCompare(b.labelValue);
 };
-const findKeyPosition = (sourceText, keyPath) => {
+const findKeyPositionExact = (sourceText, keyPath) => {
     const safeKeyPath = escapeRegExp(keyPath);
     const keyPattern = safeKeyPath.split('\\.').join('\\s*[:.]\\s*');
     const regex = new RegExp(`['"]${safeKeyPath}['"]\\s*:|\\b${keyPattern}\\b\\s*:`);
@@ -99,6 +100,19 @@ const findKeyPosition = (sourceText, keyPath) => {
         line: lines.length - 1,
         column: lines[lines.length - 1].length,
     };
+};
+const findKeyPosition = (sourceText, keyPath) => {
+    const direct = findKeyPositionExact(sourceText, keyPath);
+    if (direct) {
+        return direct;
+    }
+    for (const suffix of PLURAL_SUFFIXES) {
+        const plural = findKeyPositionExact(sourceText, keyPath + suffix);
+        if (plural) {
+            return plural;
+        }
+    }
+    return null;
 };
 const buildCandidates = (namespaceIndex, namespace, locale, activeFilePath) => {
     const indexEntry = namespaceIndex[namespace];

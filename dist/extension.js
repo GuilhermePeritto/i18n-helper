@@ -3,7 +3,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.deactivate = exports.activate = void 0;
 const vscode_1 = require("vscode");
 const config_1 = require("./core/config");
+const parser_1 = require("./core/parser");
 const definitionProvider_1 = require("./providers/definitionProvider");
+const definitionProvider_2 = require("./providers/definitionProvider");
 const extensionLabel = 'i18n Toolkit';
 const fallbackLocales = ['pt-BR', 'en-US'];
 const showExtensionError = (context, error) => {
@@ -32,6 +34,53 @@ const registerDefinitionProvider = (context) => {
     catch (error) {
         showExtensionError('falha ao registrar provider de definição da extensão', error);
     }
+};
+const supportedLanguageIds = new Set(['typescriptreact', 'typescript', 'javascript', 'javascriptreact']);
+const shouldValidateDocument = (document) => supportedLanguageIds.has(document.languageId);
+const createMissingTranslationMessage = (namespace, key) => `Chave de tradução não encontrada: "${namespace}:${key}".`;
+const updateDocumentDiagnostics = async (document, collection) => {
+    if (!shouldValidateDocument(document)) {
+        collection.delete(document.uri);
+        return;
+    }
+    const workspaceFolder = vscode_1.workspace.getWorkspaceFolder(document.uri);
+    if (!workspaceFolder) {
+        collection.delete(document.uri);
+        return;
+    }
+    const workspaceRoot = workspaceFolder.uri.fsPath;
+    const settings = (0, config_1.getExtensionSettings)();
+    const projectConfig = await (0, config_1.readProjectConfig)(workspaceRoot, settings);
+    const detectedTranslations = (0, parser_1.detectAllTranslations)(document.getText(), projectConfig.defaultNamespace);
+    const validationContext = await (0, definitionProvider_2.loadI18nValidationContext)(workspaceRoot, document.uri.fsPath);
+    const diagnostics = [];
+    for (const detected of detectedTranslations) {
+        const result = await (0, definitionProvider_2.validateTranslationReference)(detected, validationContext);
+        if (!result.found) {
+            const start = document.positionAt(result.keyRangeStart);
+            const end = document.positionAt(result.keyRangeEnd);
+            diagnostics.push(new vscode_1.Diagnostic(new vscode_1.Range(start, end), createMissingTranslationMessage(result.namespace, result.key), vscode_1.DiagnosticSeverity.Warning));
+        }
+    }
+    collection.set(document.uri, diagnostics);
+};
+const registerDiagnostics = (context) => {
+    const collection = vscode_1.languages.createDiagnosticCollection('i18nToolkit');
+    context.subscriptions.push(collection);
+    const refreshDocument = (document) => {
+        void updateDocumentDiagnostics(document, collection);
+    };
+    vscode_1.workspace.textDocuments.forEach(document => {
+        refreshDocument(document);
+    });
+    context.subscriptions.push(vscode_1.workspace.onDidOpenTextDocument(refreshDocument));
+    context.subscriptions.push(vscode_1.workspace.onDidSaveTextDocument(refreshDocument));
+    context.subscriptions.push(vscode_1.workspace.onDidChangeTextDocument(event => {
+        refreshDocument(event.document);
+    }));
+    context.subscriptions.push(vscode_1.workspace.onDidCloseTextDocument(document => {
+        collection.delete(document.uri);
+    }));
 };
 const updatePreferredLocale = async (locale) => {
     const config = vscode_1.workspace.getConfiguration();
@@ -66,6 +115,7 @@ const activate = (context) => {
     try {
         registerCommands(context);
         registerDefinitionProvider(context);
+        registerDiagnostics(context);
         createStatusBar(context);
     }
     catch (error) {

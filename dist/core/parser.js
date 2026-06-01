@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.detectTranslationAtPosition = exports.detectI18nReferenceAtPosition = void 0;
+exports.detectAllTranslations = exports.detectTranslationAtPosition = exports.detectI18nReferenceAtPosition = void 0;
 const typescript_1 = __importDefault(require("typescript"));
 const getCallExpressionAtOffset = (node, offset) => {
     let result = null;
@@ -38,7 +38,20 @@ const collectTranslationBindings = (sourceFile) => {
             const callExpression = node.initializer;
             if (typescript_1.default.isIdentifier(callExpression.expression) && callExpression.expression.text === 'useTranslation') {
                 const firstArg = callExpression.arguments[0];
-                const namespace = firstArg && typescript_1.default.isStringLiteralLike(firstArg) ? firstArg.text : '';
+                let namespace = '';
+                let namespaces = [];
+                if (firstArg) {
+                    if (typescript_1.default.isStringLiteralLike(firstArg)) {
+                        namespace = firstArg.text;
+                        namespaces = [namespace];
+                    }
+                    else if (typescript_1.default.isArrayLiteralExpression(firstArg)) {
+                        namespaces = firstArg.elements
+                            .filter((el) => typescript_1.default.isStringLiteralLike(el))
+                            .map(el => el.text);
+                        namespace = namespaces[0] ?? '';
+                    }
+                }
                 if (typescript_1.default.isObjectBindingPattern(node.name)) {
                     node.name.elements.forEach(element => {
                         const sourceName = element.propertyName && typescript_1.default.isIdentifier(element.propertyName)
@@ -51,6 +64,7 @@ const collectTranslationBindings = (sourceFile) => {
                             bindings.push({
                                 alias: aliasName,
                                 namespace: namespace,
+                                namespaces: namespaces,
                                 declarationPos: node.getStart(),
                             });
                         }
@@ -72,14 +86,18 @@ const getCallIdentifier = (expression) => {
 const isOffsetWithinNode = (offset, node) => offset >= node.getStart() && offset <= node.getEnd();
 const resolveNamespaceAndKey = (rawValue, defaultNamespace, nearestBinding) => {
     if (!rawValue.includes(':')) {
+        const primaryNs = nearestBinding?.namespace || defaultNamespace;
+        const allNs = nearestBinding?.namespaces?.length ? nearestBinding.namespaces : [primaryNs];
         return {
-            namespace: nearestBinding?.namespace || defaultNamespace,
+            namespace: primaryNs,
+            namespaces: allNs,
             key: rawValue,
         };
     }
     const [namespacePart, ...keyParts] = rawValue.split(':');
     return {
         namespace: namespacePart,
+        namespaces: [namespacePart],
         key: keyParts.join(':'),
     };
 };
@@ -125,10 +143,11 @@ const detectI18nReferenceAtPosition = (sourceText, cursorOffset, defaultNamespac
             break;
         }
     }
-    const { namespace, key } = resolveNamespaceAndKey(rawValue, defaultNamespace, nearestBinding);
+    const { namespace, namespaces, key } = resolveNamespaceAndKey(rawValue, defaultNamespace, nearestBinding);
     return {
         kind: 'translation',
         namespace: namespace,
+        namespaces: namespaces.length > 1 ? namespaces : undefined,
         key: key,
         keyRangeStart: firstArg.getStart() + 1,
         keyRangeEnd: firstArg.getEnd() - 1,
@@ -142,9 +161,46 @@ const detectTranslationAtPosition = (sourceText, cursorOffset, defaultNamespace)
     }
     return {
         namespace: detected.namespace,
+        namespaces: detected.namespaces,
         key: detected.key,
         keyRangeStart: detected.keyRangeStart,
         keyRangeEnd: detected.keyRangeEnd,
     };
 };
 exports.detectTranslationAtPosition = detectTranslationAtPosition;
+const detectAllTranslations = (sourceText, defaultNamespace) => {
+    const sourceFile = typescript_1.default.createSourceFile('file.tsx', sourceText, typescript_1.default.ScriptTarget.Latest, true, typescript_1.default.ScriptKind.TSX);
+    const bindings = collectTranslationBindings(sourceFile);
+    const bindingNames = new Set(bindings.map(item => item.alias));
+    const detectedTranslations = [];
+    const visit = (node) => {
+        if (typescript_1.default.isCallExpression(node) && node.arguments.length > 0) {
+            const firstArg = node.arguments[0];
+            if (typescript_1.default.isStringLiteralLike(firstArg)) {
+                const expressionName = getCallIdentifier(node.expression);
+                if (expressionName === 't' || bindingNames.has(expressionName)) {
+                    let nearestBinding;
+                    for (let index = bindings.length - 1; index >= 0; index -= 1) {
+                        const binding = bindings[index];
+                        if (binding.alias === expressionName && binding.declarationPos <= node.getStart()) {
+                            nearestBinding = binding;
+                            break;
+                        }
+                    }
+                    const { namespace, namespaces, key } = resolveNamespaceAndKey(firstArg.text, defaultNamespace, nearestBinding);
+                    detectedTranslations.push({
+                        namespace: namespace,
+                        namespaces: namespaces.length > 1 ? namespaces : undefined,
+                        key: key,
+                        keyRangeStart: firstArg.getStart() + 1,
+                        keyRangeEnd: firstArg.getEnd() - 1,
+                    });
+                }
+            }
+        }
+        typescript_1.default.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return detectedTranslations;
+};
+exports.detectAllTranslations = detectAllTranslations;

@@ -17,6 +17,7 @@ import { detectI18nReferenceAtPosition } from '../core/parser';
 import { buildCandidates, resolveTranslationLocation } from '../core/resolver';
 import { pickCandidate } from '../ui/quickPick';
 import type { ILocaleCandidate, IProjectI18nConfig, IWorkspaceFileGateway, TSupportedLocale } from '../types/interfaces';
+import type { IDetectedTranslation, TTranslationValidationResult } from '../types/interfaces';
 
 const extensionLabel = 'i18n Toolkit';
 
@@ -122,6 +123,74 @@ const resolveTiedCandidatePath = async (
 
     const picked = await pickCandidate(ties);
     return picked ? picked.filePath : null;
+};
+
+interface ITranslationValidationContext {
+    sourceFilePath: string;
+    namespaceIndex: INamespaceIndex;
+    projectConfig: IProjectI18nConfig;
+    preferredLocale: TSupportedLocale;
+}
+
+const hasTranslationInAnyLocale = async (
+    detected: IDetectedTranslation,
+    context: ITranslationValidationContext,
+): Promise<boolean> => {
+    const namespacesToCheck = detected.namespaces ?? [detected.namespace];
+    const localeSearchOrder = buildLocaleSearchOrder(context.preferredLocale, context.projectConfig.supportedLocales);
+
+    for (const ns of namespacesToCheck) {
+        for (const locale of localeSearchOrder) {
+            const localeResolution = await resolveTranslationLocation(
+                context.namespaceIndex,
+                ns,
+                detected.key,
+                locale,
+                context.sourceFilePath,
+                async (filePath: string) => workspaceGateway.readFile(filePath),
+            );
+
+            if (localeResolution.best) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+};
+
+export const validateTranslationReference = async (
+    detected: IDetectedTranslation,
+    context: ITranslationValidationContext,
+): Promise<TTranslationValidationResult> => {
+    const found = await hasTranslationInAnyLocale(detected, context);
+    if (found) {
+        return { found: true };
+    }
+
+    return {
+        found: false,
+        namespace: detected.namespace,
+        key: detected.key,
+        keyRangeStart: detected.keyRangeStart,
+        keyRangeEnd: detected.keyRangeEnd,
+    };
+};
+
+export const loadI18nValidationContext = async (
+    workspaceRoot: string,
+    sourceFilePath: string,
+): Promise<ITranslationValidationContext> => {
+    const settings = getExtensionSettings();
+    const projectConfig = await readProjectConfig(workspaceRoot, settings);
+    const namespaceIndex = await getCachedNamespaceIndex(workspaceRoot, projectConfig);
+
+    return {
+        sourceFilePath: sourceFilePath,
+        namespaceIndex: namespaceIndex,
+        projectConfig: projectConfig,
+        preferredLocale: settings.preferredLocale,
+    };
 };
 
 export class I18nDefinitionProvider implements DefinitionProvider {
